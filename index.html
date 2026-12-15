@@ -23,6 +23,7 @@
 
         <form id="city-form">
             <label for="city-input">Добавить город</label>
+
             <input type="text" id="city-input"
                    placeholder="Введите город"
                    list="cities" autocomplete="off">
@@ -35,43 +36,22 @@
     </aside>
 
     <section id="weather">
-        <h2 id="city-name">Москва</h2>
-
-        <div class="current-weather">
-            <p>Погода сейчас</p>
-            <p class="temperature">-3°C</p>
-            <p>Облачно</p>
-            <p>Влажность: 80%</p>
-            <p>Ветер: 3 м/с</p>
-        </div>
-
-        <h2>Прогноз на 3 дня</h2>
-
-        <div class="forecast">
-            <div class="day">
-                <h3>Сегодня</h3>
-                <p>☁️</p>
-                <p>-3°C</p>
-                <p>Облачно</p>
-            </div>
-
-            <div class="day">
-                <h3>Завтра</h3>
-                <p>☀️</p>
-                <p>-1°C</p>
-                <p>Ясно</p>
-            </div>
-
-            <div class="day">
-                <h3>Послезавтра</h3>
-                <p>❄️</p>
-                <p>-5°C</p>
-                <p>Снег</p>
-            </div>
-        </div>
+        <h2 id="city-name">Прогноз погоды</h2>
 
         <p id="status"></p>
+
+        <div id="weather-content" hidden>
+            <div class="current-weather"></div>
+
+            <h2>Прогноз на 3 дня</h2>
+
+            <div class="forecast"></div>
+        </div>
+
+        <p>Данные: <a href="https://open-meteo.com/">Open-Meteo</a></p>
     </section>
 </main>
+
+<script src="script.js"></script>
 </body>
 </html>

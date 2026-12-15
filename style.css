@@ -143,3 +143,13 @@ input {
         flex-wrap: wrap;
     }
 }
+
+#status {
+    color: #555;
+    font-size: 15px;
+}
+
+button:disabled {
+    background-color: #aaa;
+    cursor: default;
+}
