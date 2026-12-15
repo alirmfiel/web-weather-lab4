@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Прогноз погоды</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>Прогноз погоды</h1>
+    <button id="refresh">Обновить</button>
+</header>
+
+<main>
+    <aside>
+        <h2>Мои города</h2>
+
+        <div id="city-list"></div>
+
+        <button id="location">Мое местоположение</button>
+
+        <form id="city-form">
+            <label for="city-input">Добавить город</label>
+            <input type="text" id="city-input"
+                   placeholder="Введите город"
+                   list="cities" autocomplete="off">
+
+            <datalist id="cities"></datalist>
+
+            <p id="city-error"></p>
+            <button type="submit">Добавить</button>
+        </form>
+    </aside>
+
+    <section id="weather">
+        <h2 id="city-name">Москва</h2>
+
+        <div class="current-weather">
+            <p>Погода сейчас</p>
+            <p class="temperature">-3°C</p>
+            <p>Облачно</p>
+            <p>Влажность: 80%</p>
+            <p>Ветер: 3 м/с</p>
+        </div>
+
+        <h2>Прогноз на 3 дня</h2>
+
+        <div class="forecast">
+            <div class="day">
+                <h3>Сегодня</h3>
+                <p>☁️</p>
+                <p>-3°C</p>
+                <p>Облачно</p>
+            </div>
+
+            <div class="day">
+                <h3>Завтра</h3>
+                <p>☀️</p>
+                <p>-1°C</p>
+                <p>Ясно</p>
+            </div>
+
+            <div class="day">
+                <h3>Послезавтра</h3>
+                <p>❄️</p>
+                <p>-5°C</p>
+                <p>Снег</p>
+            </div>
+        </div>
+
+        <p id="status"></p>
+    </section>
+</main>
+</body>
+</html>
