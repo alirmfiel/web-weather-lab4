@@ -153,3 +153,11 @@ button:disabled {
     background-color: #aaa;
     cursor: default;
 }
+
+#city-list .active-city {
+    background-color: #244b73;
+}
+
+#city-list {
+    margin-bottom: 10px;
+}
