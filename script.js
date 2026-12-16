@@ -4,6 +4,7 @@ const weatherContent = document.getElementById("weather-content");
 const currentWeather = document.querySelector(".current-weather");
 const forecast = document.querySelector(".forecast");
 const locationButton = document.getElementById("location");
+const refreshButton = document.getElementById("refresh");
 
 const cityList = document.getElementById("city-list");
 const cityForm = document.getElementById("city-form");
@@ -32,6 +33,7 @@ const cities = [
 let savedCities = [];
 let selectedCity = null;
 let requestId = 0;
+const weatherCache = new Map();
 
 for (const city of cities) {
     const option = document.createElement("option");
@@ -54,39 +56,86 @@ function getWeatherDescription(code) {
     return "Нет данных";
 }
 
-async function getWeather(city) {
-    const currentRequest = ++requestId;
-
-    cityName.textContent = city.name;
-    statusText.textContent = "Загрузка погоды...";
-    weatherContent.hidden = true;
-
+async function fetchWeather(city) {
     const url = "https://api.open-meteo.com/v1/forecast" +
         `?latitude=${city.latitude}&longitude=${city.longitude}` +
         "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code" +
         "&daily=temperature_2m_max,temperature_2m_min,weather_code" +
         "&timezone=auto&forecast_days=3&wind_speed_unit=ms";
 
+    const response = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000)
+    });
+
+    if (!response.ok) {
+        throw new Error("Ошибка запроса");
+    }
+
+    return await response.json();
+}
+
+async function getWeather(city, updateAll = false) {
+    const currentRequest = ++requestId;
+
+    cityName.textContent = city.name;
+    statusText.textContent = "Загрузка погоды...";
+    weatherContent.hidden = true;
+    refreshButton.disabled = true;
+
     try {
-        const response = await fetch(url);
+        let hasErrors = false;
 
-        if (!response.ok) {
-            throw new Error("Ошибка запроса");
+        if (updateAll) {
+            weatherCache.clear();
+
+            const cities = [...savedCities];
+
+            const results = await Promise.allSettled(
+                cities.map(item => fetchWeather(item))
+            );
+
+            if (currentRequest !== requestId) {
+                return;
+            }
+
+            results.forEach(function (result, index) {
+                if (result.status === "fulfilled") {
+                    weatherCache.set(cities[index], result.value);
+                } else {
+                    hasErrors = true;
+                }
+            });
+        } else if (!weatherCache.has(city)) {
+            const data = await fetchWeather(city);
+
+            if (currentRequest !== requestId) {
+                return;
+            }
+
+            weatherCache.set(city, data);
         }
 
-        const data = await response.json();
-
-        if (currentRequest !== requestId) {
-            return;
+        if (!weatherCache.has(city)) {
+            throw new Error("Ошибка загрузки");
         }
 
-        showWeather(data);
+        showWeather(weatherCache.get(city));
 
-        statusText.textContent = "";
         weatherContent.hidden = false;
+
+        statusText.textContent = hasErrors
+            ? "Не удалось обновить погоду для некоторых городов."
+            : "Погода успешно загружена.";
+
     } catch (error) {
         if (currentRequest === requestId) {
-            statusText.textContent = "Не удалось загрузить погоду.";
+            statusText.textContent =
+                "Не удалось загрузить погоду. Попробуйте обновить данные.";
+        }
+    } finally {
+        if (currentRequest === requestId) {
+            refreshButton.disabled = false;
         }
     }
 }
@@ -140,10 +189,61 @@ function showCities() {
     }
 }
 
-function selectCity(city) {
+function saveData() {
+    const data = {
+        cities: savedCities,
+        selectedCity: selectedCity.name
+    };
+
+    try {
+        localStorage.setItem("weatherData", JSON.stringify(data));
+    } catch (error) {
+        cityError.textContent = "Не удалось сохранить города.";
+    }
+}
+
+function loadData() {
+    try {
+        const data = localStorage.getItem("weatherData");
+
+        if (data) {
+            const parsedData = JSON.parse(data);
+
+            if (Array.isArray(parsedData.cities)) {
+                savedCities = parsedData.cities.filter(function (city) {
+                    return city &&
+                        typeof city.name === "string" &&
+                        Number.isFinite(city.latitude) &&
+                        Number.isFinite(city.longitude);
+                });
+
+                selectedCity = savedCities.find(function (city) {
+                    return city.name === parsedData.selectedCity;
+                });
+
+                if (!selectedCity) {
+                    selectedCity = savedCities[0];
+                }
+
+                if (selectedCity) {
+                    selectCity(selectedCity, true);
+                    return;
+                }
+            }
+        }
+    } catch (error) {
+        savedCities = [];
+        selectedCity = null;
+    }
+
+    getLocation();
+}
+
+function selectCity(city, updateAll = false) {
     selectedCity = city;
     showCities();
-    getWeather(city);
+    saveData();
+    getWeather(city, updateAll);
 }
 
 cityForm.addEventListener("submit", function (event) {
@@ -182,6 +282,11 @@ function getLocation() {
     if (!navigator.geolocation) {
         cityError.textContent =
             "Геолокация не поддерживается. Введите город вручную.";
+
+        if (!selectedCity) {
+            statusText.textContent = "Выберите город для просмотра погоды.";
+        }
+
         return;
     }
 
@@ -228,6 +333,12 @@ function getLocation() {
 
 locationButton.addEventListener("click", getLocation);
 
-document.getElementById("refresh").disabled = true;
+refreshButton.disabled = true;
 
-getLocation();
+refreshButton.addEventListener("click", function () {
+    if (selectedCity) {
+        getWeather(selectedCity, true);
+    }
+});
+
+loadData();
