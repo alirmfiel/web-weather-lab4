@@ -90,6 +90,21 @@ function getWeatherDescription(code) {
     return "Нет данных";
 }
 
+function getWeatherIcon(code) {
+    if (code === 0) return "☀️";
+    if (code === 1 || code === 2) return "🌤️";
+    if (code === 3) return "☁️";
+    if (code === 45 || code === 48) return "🌫️";
+    if (code >= 51 && code <= 57) return "🌦️";
+    if (code >= 61 && code <= 67) return "🌧️";
+    if (code >= 71 && code <= 77) return "❄️";
+    if (code >= 80 && code <= 82) return "🌧️";
+    if (code === 85 || code === 86) return "🌨️";
+    if (code >= 95) return "⛈️";
+
+    return "🌡️";
+}
+
 async function fetchWeather(city) {
     const url = "https://api.open-meteo.com/v1/forecast" +
         `?latitude=${city.latitude}&longitude=${city.longitude}` +
@@ -180,10 +195,20 @@ function showWeather(data) {
 
     currentWeather.innerHTML = `
         <p>Погода сейчас</p>
-        <p class="temperature">${current.temperature_2m}°C</p>
+
+        <div class="current-main">
+            <p class="temperature">${Math.round(current.temperature_2m)}°C</p>
+            <span class="weather-icon">
+                ${getWeatherIcon(current.weather_code)}
+            </span>
+        </div>
+
         <p>${getWeatherDescription(current.weather_code)}</p>
-        <p>Влажность: ${current.relative_humidity_2m}%</p>
-        <p>Ветер: ${current.wind_speed_10m} м/с</p>
+
+        <div class="weather-details">
+            <p>Влажность: ${current.relative_humidity_2m}%</p>
+            <p>Ветер: ${current.wind_speed_10m} м/с</p>
+        </div>
     `;
 
     forecast.innerHTML = "";
@@ -194,9 +219,10 @@ function showWeather(data) {
         forecast.innerHTML += `
             <div class="day">
                 <h3>${days[i]}</h3>
-                <p>${daily.time[i]}</p>
-                <p>Макс: ${daily.temperature_2m_max[i]}°C</p>
-                <p>Мин: ${daily.temperature_2m_min[i]}°C</p>
+                <p class="day-date">${daily.time[i].split("-").reverse().join(".")}</p>
+                <p class="day-icon">${getWeatherIcon(daily.weather_code[i])}</p>
+                <p class="max-temp">${Math.round(daily.temperature_2m_max[i])}°C</p>
+                <p class="min-temp">Мин: ${Math.round(daily.temperature_2m_min[i])}°C</p>
                 <p>${getWeatherDescription(daily.weather_code[i])}</p>
             </div>
         `;
@@ -207,8 +233,10 @@ function showCities() {
     cityList.innerHTML = "";
 
     for (const city of savedCities) {
-        const button = document.createElement("button");
+        const row = document.createElement("div");
+        row.className = "city-row";
 
+        const button = document.createElement("button");
         button.textContent = city.name;
 
         if (selectedCity === city) {
@@ -219,14 +247,52 @@ function showCities() {
             selectCity(city);
         });
 
-        cityList.appendChild(button);
+        const deleteButton = document.createElement("button");
+        deleteButton.textContent = "×";
+        deleteButton.className = "delete-city";
+        deleteButton.setAttribute("aria-label", "Удалить " + city.name);
+
+        deleteButton.addEventListener("click", function () {
+            removeCity(city);
+        });
+
+        row.appendChild(button);
+        row.appendChild(deleteButton);
+
+        cityList.appendChild(row);
+    }
+}
+
+function removeCity(city) {
+    savedCities = savedCities.filter(item => item !== city);
+
+    weatherCache.delete(city);
+
+    if (selectedCity === city) {
+        if (savedCities.length > 0) {
+            selectCity(savedCities[0]);
+        } else {
+            requestId++;
+            selectedCity = null;
+
+            cityName.textContent = "Прогноз погоды";
+            statusText.textContent = "Добавьте город для просмотра погоды.";
+            weatherContent.hidden = true;
+            refreshButton.disabled = true;
+
+            showCities();
+            saveData();
+        }
+    } else {
+        showCities();
+        saveData();
     }
 }
 
 function saveData() {
     const data = {
         cities: savedCities,
-        selectedCity: selectedCity.name
+        selectedCity: selectedCity ? selectedCity.name : null
     };
 
     try {
@@ -256,13 +322,18 @@ function loadData() {
                 });
 
                 if (!selectedCity) {
-                    selectedCity = savedCities[0];
+                    selectedCity = savedCities[0] || null;
                 }
 
                 if (selectedCity) {
                     selectCity(selectedCity, true);
-                    return;
+                } else {
+                    showCities();
+                    statusText.textContent =
+                        "Добавьте город для просмотра погоды.";
                 }
+
+                return;
             }
         }
     } catch (error) {
@@ -350,6 +421,8 @@ function getLocation() {
         return;
     }
 
+    cityError.textContent = "";
+
     if (!selectedCity) {
         statusText.textContent = "Определение местоположения...";
     }
@@ -375,19 +448,26 @@ function getLocation() {
 
             locationButton.disabled = false;
         },
-        function () {
-            const message =
-                "Не удалось определить местоположение. Введите город вручную.";
+        function (error) {
+            let message;
 
-            if (selectedCity) {
-                cityError.textContent = message;
+            if (error.code === 1) {
+                message = "Доступ к геолокации запрещен.";
+            } else if (error.code === 2) {
+                message = "Местоположение недоступно.";
             } else {
-                statusText.textContent = message;
+                message = "Превышено время ожидания геолокации.";
+            }
+
+            cityError.textContent = message + " Введите город вручную.";
+
+            if (!selectedCity) {
+                statusText.textContent = "Выберите город для просмотра погоды.";
             }
 
             locationButton.disabled = false;
         },
-        { timeout: 10000 }
+        { timeout: 20000 }
     );
 }
 
