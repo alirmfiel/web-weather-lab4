@@ -1,3 +1,4 @@
+
 const cityName = document.getElementById("city-name");
 const statusText = document.getElementById("status");
 const weatherContent = document.getElementById("weather-content");
@@ -12,33 +13,66 @@ const cityInput = document.getElementById("city-input");
 const cityError = document.getElementById("city-error");
 const cityOptions = document.getElementById("cities");
 
-const cities = [
-    { name: "Москва", latitude: 55.75, longitude: 37.62 },
-    { name: "Санкт-Петербург", latitude: 59.93, longitude: 30.31 },
-    { name: "Казань", latitude: 55.79, longitude: 49.12 },
-    { name: "Новосибирск", latitude: 55.03, longitude: 82.92 },
-    { name: "Екатеринбург", latitude: 56.84, longitude: 60.61 },
-    { name: "Нижний Новгород", latitude: 56.33, longitude: 44.00 },
-    { name: "Самара", latitude: 53.20, longitude: 50.15 },
-    { name: "Уфа", latitude: 54.74, longitude: 55.96 },
-    { name: "Краснодар", latitude: 45.04, longitude: 38.98 },
-    { name: "Владивосток", latitude: 43.12, longitude: 131.89 },
-    { name: "Красноярск", latitude: 56.02, longitude: 92.87 },
-    { name: "Пермь", latitude: 58.01, longitude: 56.25 },
-    { name: "Омск", latitude: 54.99, longitude: 73.37 },
-    { name: "Сочи", latitude: 43.59, longitude: 39.72 },
-    { name: "Калининград", latitude: 54.71, longitude: 20.51 }
-];
+let foundCities = [];
+let searchTimer;
+let searchId = 0;
 
 let savedCities = [];
 let selectedCity = null;
 let requestId = 0;
+
 const weatherCache = new Map();
 
-for (const city of cities) {
-    const option = document.createElement("option");
-    option.value = city.name;
-    cityOptions.appendChild(option);
+async function searchCities(name, currentSearch) {
+    const url = "https://geocoding-api.open-meteo.com/v1/search" +
+        `?name=${encodeURIComponent(name)}` +
+        "&count=10&language=ru&format=json";
+
+    try {
+        const response = await fetch(url, {
+            signal: AbortSignal.timeout(15000)
+        });
+
+        if (!response.ok) {
+            throw new Error("Ошибка запроса");
+        }
+
+        const data = await response.json();
+
+        if (currentSearch !== searchId) {
+            return;
+        }
+
+        foundCities = (data.results || []).filter(function (city) {
+            return city.feature_code?.startsWith("PPL");
+        }).map(function (city) {
+            return {
+                id: city.id,
+                name: [city.name, city.admin1, city.country]
+                    .filter(Boolean).join(", "),
+                latitude: city.latitude,
+                longitude: city.longitude
+            };
+        });
+
+        cityOptions.innerHTML = "";
+
+        for (const city of foundCities) {
+            const option = document.createElement("option");
+            option.value = city.name;
+            cityOptions.appendChild(option);
+        }
+
+        if (foundCities.length === 0) {
+            cityError.textContent = "Город не найден.";
+        } else {
+            cityError.textContent = "";
+        }
+    } catch (error) {
+        if (currentSearch === searchId) {
+            cityError.textContent = "Не удалось выполнить поиск городов.";
+        }
+    }
 }
 
 function getWeatherDescription(code) {
@@ -246,6 +280,30 @@ function selectCity(city, updateAll = false) {
     getWeather(city, updateAll);
 }
 
+cityInput.addEventListener("input", function () {
+    cityError.textContent = "";
+
+    clearTimeout(searchTimer);
+
+    const currentSearch = ++searchId;
+    const name = cityInput.value.trim();
+
+    if (foundCities.some(city => city.name === name)) {
+        return;
+    }
+
+    foundCities = [];
+    cityOptions.innerHTML = "";
+
+    if (name.length < 2) {
+        return;
+    }
+
+    searchTimer = setTimeout(function () {
+        searchCities(name, currentSearch);
+    }, 350);
+});
+
 cityForm.addEventListener("submit", function (event) {
     event.preventDefault();
 
@@ -253,16 +311,17 @@ cityForm.addEventListener("submit", function (event) {
 
     const name = cityInput.value.trim().toLowerCase();
 
-    const city = cities.find(function (item) {
+    const city = foundCities.find(function (item) {
         return item.name.toLowerCase() === name;
     });
 
     if (!city) {
-        cityError.textContent = "Выберите город из списка.";
+        cityError.textContent = "Выберите существующий город из списка.";
         return;
     }
 
-    if (savedCities.some(item => item.name === city.name)) {
+    if (savedCities.some(item => item.id === city.id ||
+        item.name === city.name)) {
         cityError.textContent = "Этот город уже добавлен.";
         return;
     }
@@ -270,12 +329,13 @@ cityForm.addEventListener("submit", function (event) {
     savedCities.push(city);
 
     cityInput.value = "";
+    cityOptions.innerHTML = "";
+    foundCities = [];
+
+    clearTimeout(searchTimer);
+    searchId++;
 
     selectCity(city);
-});
-
-cityInput.addEventListener("input", function () {
-    cityError.textContent = "";
 });
 
 function getLocation() {
