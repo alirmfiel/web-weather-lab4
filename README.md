@@ -53,4 +53,4 @@
 
 - [Репозиторий](https://github.com/alirmfiel/web-weather-lab4)
 - [Деплой проекта](https://alirmfiel.github.io/web-weather-lab4/)
-- Видеодемонстрация: [добавить ссылку]
+- [Видеодемонстрация:](https://drive.google.com/file/d/1f-tSsjMxwUFSz0VIjq0_pfFype29LDXk/view?usp=sharing)
